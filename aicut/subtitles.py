@@ -3,7 +3,7 @@ from __future__ import annotations
 import datetime as _dt
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, List
+from typing import Iterable, List, Callable, Any
 
 import srt  # type: ignore
 
@@ -24,6 +24,16 @@ class ParsedSegment:
     start: float
     end: float
     text: str
+
+
+@dataclass  
+class AlignedSegment:
+    """对齐的字幕段，包含原文和译文"""
+    index: int
+    start: float
+    end: float
+    src_text: str
+    dst_text: str
 
 
 def _sec_to_td(seconds: float) -> _dt.timedelta:
@@ -68,18 +78,17 @@ class SubtitleManager:
                 # 构建时间对齐的中文segments
                 zh_like = []
                 seg_list = list(segments)
-                zh_list = list(zh_segments)
+                zh_list = list(zh_segments) if zh_segments else []
                 for i, seg in enumerate(seg_list):
                     if i < len(zh_list):
                         zh_seg = zh_list[i]
-                        zh_like.append(
-                            type("_tmp", (), {
-                                "index": seg.index,
-                                "start": seg.start,
-                                "end": seg.end,
-                                "dst_text": zh_seg.dst_text
-                            })
-                        )
+                        zh_like.append(AlignedSegment(
+                            index=seg.index,
+                            start=seg.start,
+                            end=seg.end,
+                            src_text=seg.text,
+                            dst_text=zh_seg.dst_text
+                        ))
                 zh_content = self._build_zh_srt(zh_like)
                 self._write_text(zh_srt_path, zh_content)
             result_paths["zh"] = zh_srt_path
@@ -94,30 +103,26 @@ class SubtitleManager:
                     seg_list = list(segments)
                     for i, seg in enumerate(seg_list):
                         dst_text = zh_parsed[i].text if i < len(zh_parsed) else ""
-                        bi_like.append(
-                            type("_tmp", (), {
-                                "index": seg.index,
-                                "start": seg.start,
-                                "end": seg.end,
-                                "src_text": seg.text,
-                                "dst_text": dst_text,
-                            })
-                        )
+                        bi_like.append(AlignedSegment(
+                            index=seg.index,
+                            start=seg.start,
+                            end=seg.end,
+                            src_text=seg.text,
+                            dst_text=dst_text
+                        ))
                 elif zh_segments:
                     bi_like = []
                     seg_list = list(segments)
                     zh_list = list(zh_segments)
                     for i, seg in enumerate(seg_list):
                         dst_text = zh_list[i].dst_text if i < len(zh_list) else ""
-                        bi_like.append(
-                            type("_tmp", (), {
-                                "index": seg.index,
-                                "start": seg.start,
-                                "end": seg.end,
-                                "src_text": seg.text,
-                                "dst_text": dst_text,
-                            })
-                        )
+                        bi_like.append(AlignedSegment(
+                            index=seg.index,
+                            start=seg.start,
+                            end=seg.end,
+                            src_text=seg.text,
+                            dst_text=dst_text
+                        ))
                 else:
                     # 没有翻译数据，跳过双语字幕
                     bi_like = []
@@ -132,7 +137,7 @@ class SubtitleManager:
     def _build_srt_from_segments(
         self,
         segments: Iterable["SegmentLike"],
-        text_getter: callable,
+        text_getter: Callable[[Any], str],
     ) -> str:
         """
         Build SRT text from segments. `text_getter` receives the segment and returns cue text.

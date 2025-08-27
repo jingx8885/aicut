@@ -7,7 +7,7 @@ import time
 from dataclasses import dataclass
 from typing import Iterable, List, Optional, Literal
 from pathlib import Path
-import json
+from .exceptions import TranslationError
 
 
 logger = logging.getLogger(__name__)

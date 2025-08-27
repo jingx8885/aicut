@@ -1,19 +1,32 @@
 from __future__ import annotations
 
 import logging
+import contextlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Optional, Sequence
 import os
 from moviepy import ColorClip, CompositeAudioClip, CompositeVideoClip, TextClip, VideoFileClip  # type: ignore
 from .subtitles import parse_srt_to_segments
-
+from .exceptions import VideoProcessingError, SubtitleError
 from .slides import SlideOptions, SlidesProcessor
 from .bgm import BgmOptions, BgmProcessor
 from .noize import NoizeProcessor
 from .config import SubtitleConfig, BgmConfig, SlidesConfig, NoizeConfig
 
 logger = logging.getLogger(__name__)
+
+
+@contextlib.contextmanager
+def managed_video_clip(file_path: str | Path):
+    """视频文件的上下文管理器，确保资源正确释放"""
+    clip = None
+    try:
+        clip = VideoFileClip(str(file_path))
+        yield clip
+    finally:
+        if clip is not None:
+            clip.close()
 
 
 @dataclass
@@ -86,10 +99,22 @@ class VideoProcessor:
         
         # clip级处理：使用合成的clip
         if composed_clip is not None:
-            out_fp = out / f"{video_name}.final.mp4"
-            final_clip = self._process_clip_level_audio(composed_clip, bgm_processor, noize_processor)
-            final_clip.write_videofile(str(out_fp), codec="libx264", audio_codec="aac", fps=base_fps)
-            return out_fp
+            try:
+                out_fp = out / f"{video_name}.final.mp4"
+                final_clip = self._process_clip_level_audio(composed_clip, bgm_processor, noize_processor)
+                final_clip.write_videofile(str(out_fp), codec="libx264", audio_codec="aac", fps=base_fps)
+                logger.info("✅ Successfully created final video: %s", out_fp)
+                return out_fp
+            except Exception as e:
+                logger.error("Failed to process video: %s", e)
+                raise VideoProcessingError(f"Video processing failed: {e}") from e
+            finally:
+                # 清理资源
+                if composed_clip is not None:
+                    try:
+                        composed_clip.close()
+                    except Exception as cleanup_error:
+                        logger.warning("Failed to cleanup composed_clip: %s", cleanup_error)
         else:
             logger.error("No composed clip available for final video output")
             return None
@@ -111,13 +136,13 @@ class VideoProcessor:
             line_spacing=self.subtitle_config.line_spacing,
         )
     
-    def _make_hardsub_clip(self, video_clip, srt_file: Path, style: SubtitleStyle):
+    def _make_hardsub_clip(self, video_clip: "VideoFileClip", srt_file: Path, style: SubtitleStyle) -> "CompositeVideoClip":
         """创建硬字幕视频clip"""
         logger.info("Adding hardsub from %s", srt_file)
         
         if video_clip is None:
             logger.error("video_clip is None, cannot add hardsub")
-            return None
+            raise SubtitleError("Cannot add hardsub: video_clip is None")
             
         # 解析SRT文件
         segments = parse_srt_to_segments(srt_file)
@@ -125,7 +150,7 @@ class VideoProcessor:
             logger.warning("No segments found in SRT file %s", srt_file)
             return video_clip
         
-        logger.info("Found %d subtitle segments", len(segments))
+        logger.info("🎬 Found %d subtitle segments to render", len(segments))
         
         # 获取视频尺寸
         w, h = video_clip.size
@@ -153,7 +178,7 @@ class VideoProcessor:
         # 合成所有clips
         return CompositeVideoClip([video_clip] + subtitle_clips)
     
-    def _create_single_text_clip(self, text: str, video_w: int, video_h: int, style: SubtitleStyle, start: float, end: float):
+    def _create_single_text_clip(self, text: str, video_w: int, video_h: int, style: SubtitleStyle, start: float, end: float) -> Optional["TextClip"]:
         """创建单语字幕clip"""
         txt_clip,bg = self._make_text_with_bg(text, video_w, style)
         # 设置位置
@@ -189,7 +214,7 @@ class VideoProcessor:
         bg = ColorClip(size=(bg_w, bg_h), color=(0, 0, 0)).with_opacity(style.bg_opacity)
         return txt, bg
     
-    def _create_bilingual_text_clip(self, lines: list[str], video_w: int, video_h: int, style: SubtitleStyle, start: float, end: float):
+    def _create_bilingual_text_clip(self, lines: list[str], video_w: int, video_h: int, style: SubtitleStyle, start: float, end: float) -> Optional["CompositeVideoClip"]:
         """创建双语字幕clip"""
         if len(lines) < 2:
             return self._create_single_text_clip(lines[0], video_w, video_h, style, start, end)
