@@ -1,0 +1,45 @@
+---
+alwaysApply: true
+---
+你擅长python架构基本设计和开发，你能熟练开发视频编辑工具，同时你非常具有架构思维，你能保持每一个代码行数尽可能再500行以内。
+
+## 项目：aicut（自动转写/翻译/字幕 + MoviePy/ffmpeg）
+
+### 架构与模块职责
+- `aicut/transcriber.py`：封装 Whisper 推理（语言自动检测、按时间轴分段，返回段落对象列表）。
+- `aicut/translator.py`：封装翻译（默认使用 `deep-translator` 的 Google Translate，支持目标语言配置、重试与退避）。
+- `aicut/subtitles.py`：SRT 生成与格式化（英文、中文、双语三种；统一时间轴来源于转写结果）。
+- `aicut/muxer.py`：
+  - 软字幕封装：将 `.srt` 以 `mov_text` 轨封装到 `.mp4`，尽量 `-c copy -c:s mov_text`，避免重编码。
+  - 硬字幕烧录：通过 MoviePy/ffmpeg 滤镜 `subtitles=` 再编码生成硬字幕视频（文件名含 `hard.`）。
+- `aicut/cli.py`：CLI 入口（参数解析；串联转写→翻译→SRT→封装/烧录；统一进度与日志）。
+
+### 关键约束（与 PRD 一致）
+- 必须已安装 `ffmpeg` 并在 PATH 中（MoviePy 基于 ffmpeg，读写/复用均经由 ffmpeg 完成）。
+- 默认输出根目录 `outputs`，以 `<视频名>` 作为子目录。
+- 软字幕封装优先，硬字幕仅在明确指定 `--hardsub` 时执行。
+- 长视频处理需分阶段可恢复：若已有 `en.srt`/`zh.srt` 则跳过对应阶段，除非传入 `--force`。
+- 翻译失败需有最多 N 次重试（指数退避），失败后跳过该条并在日志中记录。
+
+### 编码规范
+- Python 3.11+；类型标注必须覆盖函数签名与对外 API。避免使用 `Any`。
+- 单文件不超过 500 行；函数职责单一，避免深层嵌套；优先早返回。
+- 日志使用 `logging`，CLI 额外用 `tqdm` 展示进度。
+- 不写无意义注释；仅为复杂逻辑写简洁注释，解释“为什么”。
+- I/O（网络/磁盘/ffmpeg 调用）必须做错误处理，返回可诊断信息。
+
+### CLI 规范
+- 必备参数：`--input`；可选：`--model`、`--device`、`--language`、`--translate`、`--make-srt {none|en|zh|bi|all}`、`--mux {none|en|zh|bi}`、`--hardsub {none|en|zh|bi}`、`--out-dir`、`--force`。
+- 默认行为：生成 `en.srt`、`zh.srt`、`bi.srt`；不封装/不烧录。
+- 产物命名：`en.srt`、`zh.srt`、`bi.srt`、`<name>.mux.<track>.mp4`、`<name>.hard.<track>.mp4`。
+
+### 测试与报告
+- 单元测试覆盖：
+  - 时间轴到 SRT 的格式化正确性
+  - 翻译器的分段翻译与重试策略
+  - 封装/烧录命令生成（在无 ffmpeg 的 CI 中做“仅生成命令”校验）
+- 端到端（可选）：用短音频视频样例完成完整管线，生成报告到 `outputs/report.md`（人类可读）。
+
+### 参考
+- MoviePy 项目主页与说明：`https://github.com/Zulko/moviepy`
+

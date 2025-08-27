@@ -1,0 +1,51 @@
+# 读书视频测试配置
+transcribe:
+  model: "tiny"          # 使用小模型快速测试
+  device: "auto"
+  language: "en"         # 英文音频
+
+translation:
+  target_lang: "zh"
+  provider: "deepseek"
+
+subtitle:
+  make_srt: "all"
+  hardsub: "bi"          # 双语硬字幕
+  font_size: 40
+  color: "white"
+  stroke_color: "black"
+  stroke_width: 2
+  line_spacing: 10
+  bg_color: "#000000"
+  wrap_width_ratio: 0.86
+  bg_opacity: 0.5
+  opacity: 0.5
+  bg_pad_x: 10
+  bg_pad_y: 10
+  auto_font: true
+  font: "C:/Windows/Fonts/msyh.ttc"
+  margin_y: 4
+
+bgm:
+  mode: "loop"
+  gain_db: -18.0
+
+noize:
+  enabled: true
+  mode: "loop" 
+  gain_db: -25.0
+
+slides:
+  interval_seconds: 10.0
+  fit_mode: "smart_fit"
+  auto_crop: true
+  preserve_aspect: true
+  crop_focus: "center"
+  min_fill_ratio: 0.8
+  transition: "crossfade"
+  transition_duration: 0.8
+
+chapter:
+  marker: "Chapter"
+  min_gap: 60
+  

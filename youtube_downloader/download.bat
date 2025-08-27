@@ -1,0 +1,1 @@
+yt-dlp.exe -x --audio-format mp3 --audio-quality 192K https://www.youtube.com/watch?v=S0RqHzm1r5E --cookies cookies.txt

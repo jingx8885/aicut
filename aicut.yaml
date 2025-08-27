@@ -1,0 +1,63 @@
+# aicut 配置文件示例
+# 大部分稳定参数在这里配置，路径参数通过命令行指定
+
+# 转写配置
+transcribe:
+  model: "base"          # Whisper模型: tiny, base, small, medium, large
+  device: "auto"         # 设备: auto, cpu, cuda
+  language: null         # 语言代码，null为自动检测
+  force: false          # 是否强制重新转写
+
+# 翻译配置  
+translation:
+  target_lang: "zh-CN"   # 目标语言
+  provider: "deepseek"     # 翻译提供商: google, deepl, openai, deepseek
+  deepseek_model: "deepseek-chat"
+  glossary_path: null    # 术语表路径
+  batch_size: 30         # 批处理大小
+
+# 字幕配置
+subtitle:
+  make_srt: "all"        # 生成SRT: none, en, zh, bi, all
+  mux: "none"           # 软字幕封装: none, en, zh, bi
+  hardsub: "bi"         # 硬字幕: none, en, zh, bi
+  
+  # 字幕样式
+  font: null            # 字体路径，null使用系统默认
+  font_size: 18         # 字号
+  color: "white"        # 字体颜色
+  stroke_color: "black" # 描边颜色
+  stroke_width: 2       # 描边宽度
+  method: "caption"     # 渲染方法
+  bg_color: null        # 背景色，null为透明
+  opacity: 1.0          # 不透明度 0-1
+  position_x: "center"  # 水平位置: left, center, right
+  position_y: "bottom"  # 垂直位置: top, center, bottom
+  wrap_width_ratio: 0.86 # 换行宽度比例
+  margin_y: 28          # 垂直边距
+  line_spacing: 14      # 行间距
+
+# BGM配置
+bgm:
+  # input_path: null    # BGM路径通过命令行指定
+  mode: "truncate"      # 时长模式: truncate, loop
+  gain_db: -14.0        # 音量调整(dB)
+
+# 图片序列配置
+slides:
+  # input_dir: null     # 图片目录通过命令行指定
+  interval_seconds: 300.0      # 切换间隔秒
+  align_window_seconds: 60.0   # 对齐窗口秒
+  fit_mode: "contain"          # 缩放模式: contain, cover
+  background_color: "#000000"  # 背景色
+  blink: "soft"               # 闪烁效果: none, soft
+  blink_rate_hz: 1.0          # 闪烁频率
+  blink_amp: 0.15             # 闪烁幅度
+  transition: "crossfade"     # 过渡效果: none, crossfade
+  transition_duration: 0.5    # 过渡时长
+  fade_duration: null         # 淡入淡出时长
+
+# 章节分割配置
+chapter:
+  marker: null          # 章节标记关键词，null禁用
+  min_gap_seconds: 60.0 # 最小间隔秒数

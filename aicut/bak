@@ -1,0 +1,32 @@
+
+    with VideoFileClip(str(input_path)) as base:
+        overlays = []
+        max_w = int(base.w * style.wrap_width_ratio)
+        for p in parsed:
+            raw = p.text or ""
+            lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
+            try:
+                if len(lines) >= 2:
+                    # expecting [src, dst]; we want zh on top, en at bottom
+                    top_txt = lines[1]
+                    bottom_txt = lines[0]
+                    # build clips
+                    txt_bottom, bg_bottom = _make_text_with_bg(
+                        base, bottom_txt, style.font2 or style.font, style.font_size2 or style.font_size, max_w
+                    )
+                    txt_top, bg_top = _make_text_with_bg(
+                        base, top_txt, style.font, style.font_size, max_w
+                    )
+
+                    # duration/start
+                    dur = max(0.0, p.end - p.start)
+                    txt_bottom = txt_bottom.with_duration(dur).with_start(p.start)
+                    txt_top = txt_top.with_duration(dur).with_start(p.start)
+                    bg_bottom = bg_bottom.with_duration(dur).with_start(p.start)
+                    bg_top = bg_top.with_duration(dur).with_start(p.start)
+
+                    # positions centered
+                    x_bottom = max(0, int((base.w - txt_bottom.w) / 2))
+                    y_bottom = max(0, int(base.h - txt_bottom.h - style.margin_y))
+                    x_top = max(0, int((base.w - txt_top.w) / 2))
+                    y_top = max(0, int(y_bottom - style.line_spacing - txt_top.h))

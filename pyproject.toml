@@ -1,0 +1,43 @@
+[project]
+name = "aicut"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "moviepy>=2.2.1",
+    "whisper>=1.1.10",
+    "deep-translator>=1.11.4",
+    "srt>=3.5.3",
+    "tqdm>=4.66.4",
+    "python-dotenv>=1.0.1",
+    "openai>=1.99.6",
+    "loguru>=0.7.3",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest>=8.2.0",
+    "pytest-mock>=3.14.0",
+    "pytest-html>=4.1.1",
+]
+translate = [
+    "openai>=1.37.0",
+    "deepl>=1.17.0",
+]
+
+[build-system]
+requires = ["setuptools>=68", "wheel>=0.41"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["aicut"]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+markers = [
+  "slow: tests that require heavy models or long runtime",
+]
+addopts = "-m 'not slow'"
