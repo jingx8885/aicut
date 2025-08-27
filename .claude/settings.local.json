@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(uv run pytest:*)",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:zulko.github.io)",
+      "Bash(ffmpeg:*)",
+      "Bash(sudo apt:*)"
+    ],
+    "deny": []
+  }
+}

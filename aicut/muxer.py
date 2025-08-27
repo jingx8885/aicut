@@ -66,10 +66,13 @@ class VideoProcessor:
         composed_clip = None
         base_fps = 24
         
-        # 1) 构建slides基底
+        # 1) 构建slides基底或视频基底
         if self.slides_config.input_dir:
             slides_processor = SlidesProcessor(self.slides_config)
             composed_clip = slides_processor.process_slides_overlay(ip, segments)
+        else:
+            # 如果没有slides，直接加载原视频作为基底
+            composed_clip = VideoFileClip(str(ip))
         
         # 2) 添加硬字幕
         if self.subtitle_config.hardsub in ("en", "zh", "bi"):
@@ -82,12 +85,14 @@ class VideoProcessor:
         noize_processor = NoizeProcessor(self.noize_config)
         
         # clip级处理：使用合成的clip
-        out_fp = out / f"{video_name}.final.mp4"
-        final_clip = self._process_clip_level_audio(composed_clip, bgm_processor, noize_processor)
-        final_clip.write_videofile(str(out_fp), codec="libx264", audio_codec="aac", fps=base_fps)
-        return out_fp
-        
-        return None
+        if composed_clip is not None:
+            out_fp = out / f"{video_name}.final.mp4"
+            final_clip = self._process_clip_level_audio(composed_clip, bgm_processor, noize_processor)
+            final_clip.write_videofile(str(out_fp), codec="libx264", audio_codec="aac", fps=base_fps)
+            return out_fp
+        else:
+            logger.error("No composed clip available for final video output")
+            return None
     
     def _create_subtitle_style(self) -> SubtitleStyle:
         """根据配置创建字幕样式对象"""
@@ -110,11 +115,17 @@ class VideoProcessor:
         """创建硬字幕视频clip"""
         logger.info("Adding hardsub from %s", srt_file)
         
+        if video_clip is None:
+            logger.error("video_clip is None, cannot add hardsub")
+            return None
+            
         # 解析SRT文件
         segments = parse_srt_to_segments(srt_file)
         if not segments:
-            logger.warning("No segments found in SRT file")
+            logger.warning("No segments found in SRT file %s", srt_file)
             return video_clip
+        
+        logger.info("Found %d subtitle segments", len(segments))
         
         # 获取视频尺寸
         w, h = video_clip.size
@@ -229,21 +240,43 @@ class VideoProcessor:
         if env_font and env_font.exists():
             return str(env_font)
             
-        # Windows系统中文字体候选
-        candidates = [
-            "C:/Windows/Fonts/msyh.ttc",
-            "C:/Windows/Fonts/msyhl.ttc",
-            "C:/Windows/Fonts/msyhbd.ttc",
-            "C:/Windows/Fonts/simhei.ttf",
-            "C:/Windows/Fonts/simsun.ttc",
-            "C:/Windows/Fonts/simkai.ttf",
-            "C:/Windows/Fonts/simfang.ttf",
-            "C:/Windows/Fonts/NotoSansCJK-Regular.ttc",
-            "C:/Windows/Fonts/SourceHanSansCN-Regular.otf",
-        ]
+        # 跨平台字体候选
+        candidates = []
+        
+        # Windows系统中文字体
+        if os.name == 'nt':
+            candidates.extend([
+                "C:/Windows/Fonts/msyh.ttc",
+                "C:/Windows/Fonts/msyhl.ttc",
+                "C:/Windows/Fonts/msyhbd.ttc",
+                "C:/Windows/Fonts/simhei.ttf",
+                "C:/Windows/Fonts/simsun.ttc",
+                "C:/Windows/Fonts/simkai.ttf",
+                "C:/Windows/Fonts/simfang.ttf",
+                "C:/Windows/Fonts/NotoSansCJK-Regular.ttc",
+                "C:/Windows/Fonts/SourceHanSansCN-Regular.otf",
+            ])
+        else:
+            # Linux/macOS字体路径
+            candidates.extend([
+                "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", 
+                "/usr/share/fonts/truetype/noto-cjk/NotoSansCJK-Regular.ttc",
+                "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.otf",
+                "/System/Library/Fonts/Arial.ttf",  # macOS
+                "/Library/Fonts/Arial.ttf",  # macOS
+                "Arial",  # 系统字体名称
+                "DejaVu Sans",  # Linux常见字体
+                "Liberation Sans",  # Linux常见字体
+            ])
         
         for font_path in candidates:
-            if Path(font_path).exists():
+            # 如果是文件路径，检查存在性
+            if font_path.startswith('/') or font_path.count(':') > 0:
+                if Path(font_path).exists():
+                    return font_path
+            else:
+                # 如果是字体名称，直接返回
                 return font_path
         
         return None
